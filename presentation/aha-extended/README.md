@@ -7,6 +7,7 @@ Recording pack for Alina Liburkina and Oliver Zihler, 2 December 2026. Running e
 Use this pack from branch `presentation/aha-extended-java`. Keep the pack checkout outside the agent workspace. Python 3 and Git prepare the worktrees; Java 21 and Maven 3.9+ run the application tests.
 
 ```sh
+git fetch origin presentation/aha-extended-java:refs/remotes/origin/presentation/aha-extended-java
 git switch presentation/aha-extended-java
 python3 presentation/aha-extended/prepare_run.py A ../aha-run-a
 python3 presentation/aha-extended/prepare_run.py B ../aha-run-b
