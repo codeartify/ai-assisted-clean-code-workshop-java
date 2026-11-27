@@ -1,0 +1,5 @@
+Read .recording/TASK.md. Use $refactoring and
+.github/instructions/software-design.instructions.md.
+Use $non-brittle-tests for any test changes.
+Complete the refactoring and run the checks.
+Explain ownership decisions, remaining problems and lessons.

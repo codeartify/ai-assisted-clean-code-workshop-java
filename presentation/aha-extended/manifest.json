@@ -1,0 +1,18 @@
+{
+  "baseline": "f63205276b6e2fb0cbbb9029610ed14e6d7f4c4c",
+  "followup": "2edf5d97f7e0cb8bd0ea6522046490fef99cb921",
+  "guidance": {
+    "A": [],
+    "B": [
+      "modern-application-architecture",
+      "clean-code-smells-refactoring"
+    ],
+    "C": [
+      "refactoring",
+      "non-brittle-tests"
+    ],
+    "D": [
+      "non-brittle-tests"
+    ]
+  }
+}

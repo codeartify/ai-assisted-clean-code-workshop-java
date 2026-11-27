@@ -1,0 +1,4 @@
+Read .recording/TASK.md.
+Use $modern-application-architecture to choose responsibilities,
+then $clean-code-smells-refactoring to implement the refactoring.
+Run the checks. Report improvements, remaining problems and lessons.

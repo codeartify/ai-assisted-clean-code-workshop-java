@@ -1,0 +1,5 @@
+Read .recording/TASK.md. Use $non-brittle-tests.
+Move RecordMembershipPayment and MembershipReactivationPolicy
+into fitness.payment.record. Preserve the HTTP behavior.
+Keep HTTP test assertions unchanged; adjust necessary imports.
+Run the checks. Explain which tests changed, why, and what we learned.

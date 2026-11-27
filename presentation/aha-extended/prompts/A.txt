@@ -1,0 +1,3 @@
+Read .recording/TASK.md and complete the refactoring.
+Use no additional skills or design instructions.
+Run the checks. Report improvements, remaining problems and lessons.
