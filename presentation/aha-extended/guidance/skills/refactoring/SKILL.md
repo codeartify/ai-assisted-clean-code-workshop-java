@@ -14,7 +14,7 @@ followed by another.
 
 ## Exercise boundaries
 
-The task scope and preserved behavior in `.recording/TASK.md` take priority over a general refactoring rule. Preserve I/O ordering, lookup fallbacks, transaction behavior and observable failures. When narrowing a read would skip existing I/O/failures, retain it and record an explicit M7 exception. Search outside the touched methods to discover existing concepts, but do not edit unrelated endpoints or consolidate their conversions.
+When `.recording/TASK.md` exists, its task scope and preserved behavior take priority over a general refactoring rule. Otherwise, use the user's requested scope, applicable `AGENTS.md`, and the existing public contract. Preserve I/O ordering, lookup fallbacks, transaction behavior and observable failures. When narrowing a read would skip existing I/O/failures, retain it and record an explicit M7 exception. Search outside the touched methods to discover existing concepts, but do not edit unrelated endpoints or consolidate their conversions.
 
 ## Before the first pass
 
@@ -26,7 +26,7 @@ The task scope and preserved behavior in `.recording/TASK.md` take priority over
    existing ones. For every method in scope, check that tests cover its branches. If not, write characterization
    tests first (testing guide › Characterization tests).
    Keep added characterization tests separate from the production refactoring in the diff.
-3. **Fast test loop.** Use the focused and full test commands from `.recording/TASK.md`; run tests once per pass,
+3. **Fast test loop.** Use the focused and full test commands from `.recording/TASK.md` when present, otherwise from `AGENTS.md`; run tests once per pass,
    not per edit.
 
 ## One pass
@@ -134,4 +134,4 @@ user), leave the checklist file and the last commit consistent and say which pas
  
 ## Recording example
 
-Read `references/fitness-examples.md` alongside the general Prefer/Avoid examples. Treat its proposed types as design options and preserve the behavioral contract in `.recording/TASK.md`.
+Read `references/fitness-examples.md` alongside the general Prefer/Avoid examples. Treat its proposed types as design options and preserve the behavioral contract in `.recording/TASK.md` when present, otherwise the current task and repository requirements.

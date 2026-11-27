@@ -10,6 +10,26 @@ Each gate includes the task, sample prompts, expected output, checks, and a
 link to its worked solution. The `workshop/` sequence is the AI-assisted Day 1
 course; the top-level `exercises/` folder is supporting upstream material.
 
+## AHA Extended: supplied skills and instructions
+
+This branch also contains the presentation recording setup. The custom materials
+are available in their normal repository locations:
+
+| Material | Repository file |
+| --- | --- |
+| Software Design rules — supplied text (4) | [software-design.instructions.md](.github/instructions/software-design.instructions.md) |
+| Refactoring workflow — supplied text (3) | [refactoring/SKILL.md](.agents/skills/refactoring/SKILL.md) |
+| Full Avoid/Prefer examples — supplied text (2) | [references/examples.md](.agents/skills/refactoring/references/examples.md) |
+
+The custom `refactoring` skill is separate from the existing broad
+`clean-code-refactoring` skill. The Software Design file is an instruction file,
+so it is linked from `AGENTS.md` rather than listed as another skill.
+
+Use the [AHA recording pack](presentation/aha-extended/README.md) for isolated
+A/B/C/D runs, matching prompts and recording guidance. It retains copies of the
+custom material for each run; [provenance](presentation/aha-extended/PROVENANCE.md)
+documents the workshop adaptations.
+
 ## Source provenance
 
 - The course material comes from

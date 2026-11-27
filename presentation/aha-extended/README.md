@@ -2,6 +2,18 @@
 
 Recording pack for Alina Liburkina and Oliver Zihler, 2 December 2026. Running example: **Fitness Management System**, Java 21 / Spring Boot / JPA.
 
+## Where are the supplied materials?
+
+- [Software Design instructions](../../.github/instructions/software-design.instructions.md): supplied text (4).
+- [Custom refactoring skill](../../.agents/skills/refactoring/SKILL.md): supplied text (3).
+- [Full Avoid/Prefer examples](../../.agents/skills/refactoring/references/examples.md): supplied text (2).
+
+These are now also present in the normal instruction/skill folders on this
+branch. `clean-code-refactoring` is the broad workshop reference;
+`refactoring` is the separate custom workflow using the supplied examples.
+The copies under `guidance/` are the templates used by `prepare_run.py`.
+Use the prepared worktrees for recordings so A/B/C get only their selected guidance.
+
 ## Start here
 
 Use this pack from branch `presentation/aha-extended-java`. Keep the pack checkout outside the agent workspace. Python 3 and Git prepare the worktrees; Java 21 and Maven 3.9+ run the application tests.
