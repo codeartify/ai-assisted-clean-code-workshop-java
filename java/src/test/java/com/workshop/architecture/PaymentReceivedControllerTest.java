@@ -1,5 +1,6 @@
 package com.workshop.architecture;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -99,6 +100,7 @@ class PaymentReceivedControllerTest {
         MembershipEntity updatedMembership = membershipRepository.findById(membership.getId()).orElseThrow();
 
         org.assertj.core.api.Assertions.assertThat(updatedBillingReference.getStatus()).isEqualTo("PAID");
+        assertThat(updatedBillingReference.getUpdatedAt()).isEqualTo(Instant.parse("2026-01-15T10:00:00Z"));
         org.assertj.core.api.Assertions.assertThat(updatedMembership.getStatus()).isEqualTo("ACTIVE");
     }
 
@@ -313,6 +315,7 @@ class PaymentReceivedControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.membershipId").value(membership.getId().toString()))
                 .andExpect(jsonPath("$.billingReferenceId").value(billingReference.getId().toString()))
+                .andExpect(jsonPath("$.paidAt").value("2026-02-11T10:00:00Z"))
                 .andExpect(jsonPath("$.newMembershipStatus").value("ACTIVE"))
                 .andExpect(jsonPath("$.reactivated").value(false))
                 .andExpect(jsonPath("$.message").value("Payment was already recorded; membership status unchanged"));
@@ -321,6 +324,7 @@ class PaymentReceivedControllerTest {
                 billingReference.getId()
         ).orElseThrow();
         org.assertj.core.api.Assertions.assertThat(updatedBillingReference.getStatus()).isEqualTo("PAID");
+        assertThat(updatedBillingReference.getUpdatedAt()).isEqualTo(Instant.parse("2026-02-10T10:00:00Z"));
     }
 
     @Test
@@ -407,5 +411,130 @@ class PaymentReceivedControllerTest {
                                 }
                                 """))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void callbackPrefersInvoiceIdOverMatchingReferenceAndDoesNotParseMembershipId() throws Exception {
+        MembershipEntity membership = saveMembership("ACTIVE", null);
+        MembershipBillingReferenceEntity invoiceById = saveOpenInvoice(membership.getId(), "by-id", "other-reference");
+        MembershipBillingReferenceEntity invoiceByReference = saveOpenInvoice(
+                membership.getId(), "other-id", "by-reference"
+        );
+
+        mockMvc.perform(post("/api/memberships/payment-received")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "externalInvoiceId": "by-id",
+                                  "externalInvoiceReference": "by-reference",
+                                  "membershipId": "not-a-uuid",
+                                  "paidAt": "2026-02-10T10:00:00Z"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.billingReferenceId").value(invoiceById.getId().toString()));
+
+        assertThat(billingReferenceRepository.findById(invoiceByReference.getId()).orElseThrow().getStatus())
+                .isEqualTo("OPEN");
+    }
+
+    @Test
+    void callbackFallsBackToInvoiceReferenceWhenInvoiceIdDoesNotMatch() throws Exception {
+        MembershipEntity membership = saveMembership("ACTIVE", null);
+        MembershipBillingReferenceEntity invoice = saveOpenInvoice(membership.getId(), "by-id", "by-reference");
+
+        mockMvc.perform(post("/api/memberships/payment-received")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "externalInvoiceId": "unknown-id",
+                                  "externalInvoiceReference": "by-reference",
+                                  "membershipId": "not-a-uuid",
+                                  "paidAt": "2026-02-10T10:00:00Z"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.billingReferenceId").value(invoice.getId().toString()));
+    }
+
+    @Test
+    void callbackFallsBackToMembershipWhenNeitherInvoiceIdentifierMatches() throws Exception {
+        MembershipEntity membership = saveMembership("ACTIVE", null);
+        MembershipBillingReferenceEntity invoice = saveOpenInvoice(membership.getId(), "by-id", "by-reference");
+
+        mockMvc.perform(post("/api/memberships/payment-received")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "externalInvoiceId": "unknown-id",
+                                  "externalInvoiceReference": "unknown-reference",
+                                  "membershipId": "%s",
+                                  "paidAt": "2026-02-10T10:00:00Z"
+                                }
+                                """.formatted(membership.getId())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.billingReferenceId").value(invoice.getId().toString()));
+    }
+
+    @Test
+    void paymentOnTheLastMembershipDayInUtcReactivatesMembership() throws Exception {
+        MembershipEntity membership = saveMembership("SUSPENDED", "NON_PAYMENT");
+        saveOpenInvoice(membership.getId(), "last-day", "last-day-reference");
+
+        mockMvc.perform(post("/api/memberships/payment-received")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "externalInvoiceId": "last-day",
+                                  "paidAt": "2027-01-02T00:59:59+01:00"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reactivated").value(true));
+    }
+
+    @Test
+    void callbackForAnOrphanInvoiceRollsBackThePayment() throws Exception {
+        MembershipBillingReferenceEntity invoice = saveOpenInvoice(UUID.randomUUID(), "orphan", "orphan-reference");
+
+        mockMvc.perform(post("/api/memberships/payment-received")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "externalInvoiceId": "orphan",
+                                  "paidAt": "2026-02-10T10:00:00Z"
+                                }
+                                """))
+                .andExpect(status().isNotFound());
+
+        assertThat(billingReferenceRepository.findById(invoice.getId()).orElseThrow().getStatus())
+                .isEqualTo("OPEN");
+    }
+
+    private MembershipEntity saveMembership(String status, String reason) {
+        return membershipRepository.save(new MembershipEntity(
+                UUID.randomUUID(),
+                "11111111-1111-1111-1111-111111111111",
+                "aaaaaa12-aaaa-aaaa-aaaa-aaaaaaaaaa12",
+                999,
+                12,
+                status,
+                reason,
+                LocalDate.parse("2026-01-01"),
+                LocalDate.parse("2027-01-01")
+        ));
+    }
+
+    private MembershipBillingReferenceEntity saveOpenInvoice(UUID membershipId, String invoiceId, String reference) {
+        return billingReferenceRepository.save(new MembershipBillingReferenceEntity(
+                UUID.randomUUID(),
+                membershipId,
+                invoiceId,
+                reference,
+                LocalDate.parse("2026-02-01"),
+                "OPEN",
+                Instant.parse("2026-01-01T10:00:00Z"),
+                Instant.parse("2026-01-01T10:00:00Z")
+        ));
     }
 }

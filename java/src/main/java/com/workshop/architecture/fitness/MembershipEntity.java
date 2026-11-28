@@ -166,6 +166,16 @@ public class MembershipEntity {
         this.reason = "NON_PAYMENT";
     }
 
+    boolean canReactivateAfterPayment(LocalDate paymentDate, MembershipBillingReferences billingReferences) {
+        return billingReferences.areAllPaid()
+                && isSuspendedForNonPayment()
+                && hasNotEndedOn(paymentDate);
+    }
+
+    private boolean hasNotEndedOn(LocalDate paymentDate) {
+        return !paymentDate.isAfter(endDate);
+    }
+
     public void reactivateAfterPayment() {
         this.status = "ACTIVE";
         this.reason = null;
