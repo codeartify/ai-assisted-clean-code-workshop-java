@@ -8,15 +8,15 @@ import java.time.LocalDate;
  * <p>This class is deliberately free of Spring, persistence, HTTP, and time
  * sources so that the rule gives a coding agent fast, deterministic feedback.</p>
  */
-public final class MembershipReactivationPolicy {
+final class MembershipReactivationPolicy {
 
-    public boolean allowsReactivation(
+    boolean allowsReactivation(
             MembershipEntity membership,
             LocalDate paymentDate,
-            boolean allRelevantInvoicesArePaid
+            BillingReferences invoices
     ) {
-        return allRelevantInvoicesArePaid
+        return invoices.areAllPaid()
                 && membership.isSuspendedForNonPayment()
-                && !paymentDate.isAfter(membership.getEndDate());
+                && membership.hasNotEndedOn(paymentDate);
     }
 }

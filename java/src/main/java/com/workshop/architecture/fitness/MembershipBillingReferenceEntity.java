@@ -95,6 +95,10 @@ public class MembershipBillingReferenceEntity {
         return "PAID".equals(status);
     }
 
+    boolean isUnpaid() {
+        return !isPaid();
+    }
+
     public void markPaid(Instant paidAt) {
         this.status = "PAID";
         this.updatedAt = paidAt;

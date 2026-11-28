@@ -152,6 +152,10 @@ public class MembershipEntity {
         return isSuspended() && "NON_PAYMENT".equals(reason);
     }
 
+    boolean hasNotEndedOn(LocalDate date) {
+        return !date.isAfter(endDate);
+    }
+
     // Is this domain or data access?
     public boolean isCancelled() {
         return "CANCELLED".equals(status);
