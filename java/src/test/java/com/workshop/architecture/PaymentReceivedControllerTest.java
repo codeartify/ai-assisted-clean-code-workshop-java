@@ -1,5 +1,6 @@
 package com.workshop.architecture;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -14,6 +15,8 @@ import com.workshop.architecture.fitness.MembershipEntity;
 import com.workshop.architecture.fitness.MembershipRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
@@ -314,6 +317,7 @@ class PaymentReceivedControllerTest {
                 .andExpect(jsonPath("$.membershipId").value(membership.getId().toString()))
                 .andExpect(jsonPath("$.billingReferenceId").value(billingReference.getId().toString()))
                 .andExpect(jsonPath("$.newMembershipStatus").value("ACTIVE"))
+                .andExpect(jsonPath("$.paidAt").value("2026-02-11T10:00:00Z"))
                 .andExpect(jsonPath("$.reactivated").value(false))
                 .andExpect(jsonPath("$.message").value("Payment was already recorded; membership status unchanged"));
 
@@ -321,6 +325,7 @@ class PaymentReceivedControllerTest {
                 billingReference.getId()
         ).orElseThrow();
         org.assertj.core.api.Assertions.assertThat(updatedBillingReference.getStatus()).isEqualTo("PAID");
+        assertThat(updatedBillingReference.getUpdatedAt()).isEqualTo(Instant.parse("2026-02-10T10:00:00Z"));
     }
 
     @Test
@@ -407,5 +412,94 @@ class PaymentReceivedControllerTest {
                                 }
                                 """))
                 .andExpect(status().isNotFound());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "primary-invoice, fallback-reference, primary-invoice",
+            "unknown-invoice, primary-reference, primary-invoice",
+            "unknown-invoice, unknown-reference, fallback-invoice"
+    })
+    void resolvesInvoiceByExternalIdThenReferenceThenMembership(
+            String externalInvoiceId,
+            String externalInvoiceReference,
+            String expectedInvoiceId
+    ) throws Exception {
+        UUID primaryMembershipId = createActiveMembership();
+        UUID fallbackMembershipId = createActiveMembership();
+        createOpenBillingReference(primaryMembershipId, "primary-invoice", "primary-reference");
+        createOpenBillingReference(fallbackMembershipId, "fallback-invoice", "fallback-reference");
+        UUID expectedBillingReferenceId = billingReferenceRepository.findByExternalInvoiceId(expectedInvoiceId)
+                .orElseThrow()
+                .getId();
+
+        mockMvc.perform(post("/api/memberships/payment-received")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "externalInvoiceId": "%s",
+                                  "externalInvoiceReference": "%s",
+                                  "membershipId": "%s",
+                                  "paidAt": "2026-02-10T10:00:00Z"
+                                }
+                                """.formatted(externalInvoiceId, externalInvoiceReference, fallbackMembershipId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.billingReferenceId").value(expectedBillingReferenceId.toString()));
+    }
+
+    @Test
+    void missingMembershipRollsBackInvoicePayment() throws Exception {
+        UUID missingMembershipId = UUID.randomUUID();
+        MembershipBillingReferenceEntity billingReference = createOpenBillingReference(
+                missingMembershipId, "orphaned-invoice", "orphaned-reference"
+        );
+
+        mockMvc.perform(post("/api/memberships/payment-received")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "externalInvoiceId": "orphaned-invoice",
+                                  "paidAt": "2026-02-10T10:00:00Z"
+                                }
+                                """))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("Membership %s was not found".formatted(missingMembershipId)));
+
+        MembershipBillingReferenceEntity unchanged = billingReferenceRepository.findById(billingReference.getId())
+                .orElseThrow();
+        assertThat(unchanged.getStatus()).isEqualTo("OPEN");
+        assertThat(unchanged.getUpdatedAt()).isEqualTo(billingReference.getUpdatedAt());
+    }
+
+    private UUID createActiveMembership() {
+        return membershipRepository.save(new MembershipEntity(
+                UUID.randomUUID(),
+                "11111111-1111-1111-1111-111111111111",
+                "aaaaaa12-aaaa-aaaa-aaaa-aaaaaaaaaa12",
+                999,
+                12,
+                "ACTIVE",
+                null,
+                LocalDate.parse("2026-01-01"),
+                LocalDate.parse("2027-01-01")
+        )).getId();
+    }
+
+    private MembershipBillingReferenceEntity createOpenBillingReference(
+            UUID membershipId,
+            String externalInvoiceId,
+            String externalInvoiceReference
+    ) {
+        Instant createdAt = Instant.parse("2026-01-01T10:00:00Z");
+        return billingReferenceRepository.save(new MembershipBillingReferenceEntity(
+                UUID.randomUUID(),
+                membershipId,
+                externalInvoiceId,
+                externalInvoiceReference,
+                LocalDate.parse("2026-02-01"),
+                "OPEN",
+                createdAt,
+                createdAt
+        ));
     }
 }
